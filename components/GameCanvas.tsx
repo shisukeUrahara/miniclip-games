@@ -20,9 +20,17 @@ interface GameCanvasProps {
   gameState: GameState;
   onScoreUpdate: (score: number) => void;
   onGameOver: (finalScore: number) => void;
+  playCollectSound: () => void;
+  playCrashSound: () => void;
 }
 
-const GameCanvas: React.FC<GameCanvasProps> = ({ gameState, onScoreUpdate, onGameOver }) => {
+const GameCanvas: React.FC<GameCanvasProps> = ({ 
+  gameState, 
+  onScoreUpdate, 
+  onGameOver,
+  playCollectSound,
+  playCrashSound
+}) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const animationFrameRef = useRef<number>(0);
   
@@ -284,10 +292,12 @@ const GameCanvas: React.FC<GameCanvasProps> = ({ gameState, onScoreUpdate, onGam
             onScoreUpdate(scoreRef.current);
             createParticles(ent.x + ent.width/2, ent.y + ent.height/2, COLORS.coin, 8);
             entitiesRef.current.splice(i, 1);
+            playCollectSound();
           } else {
             // Game Over
             createParticles(playerRef.current.x + CAR_WIDTH/2, playerY + CAR_HEIGHT/2, COLORS.player, 30);
             createParticles(ent.x + ent.width/2, ent.y + ent.height/2, COLORS.obstacle, 15);
+            playCrashSound();
             onGameOver(scoreRef.current);
             return; // Stop update loop
           }
@@ -382,7 +392,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({ gameState, onScoreUpdate, onGam
       window.removeEventListener('resize', resizeCanvas);
       cancelAnimationFrame(animationFrameRef.current);
     };
-  }, [gameState, onScoreUpdate, onGameOver]);
+  }, [gameState, onScoreUpdate, onGameOver, playCollectSound, playCrashSound]);
 
   const handlePointerMove = (e: React.PointerEvent) => {
     if (gameState !== GameState.PLAYING) return;

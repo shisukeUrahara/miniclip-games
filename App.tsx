@@ -6,6 +6,7 @@ import MainMenu from './components/MainMenu';
 import GameOverlay from './components/GameOverlay';
 import { GameState, GameSettings } from './types';
 import { STORAGE_KEY_HIGHSCORE } from './constants';
+import { audioManager } from './audioManager';
 
 const App: React.FC = () => {
   const [gameState, setGameState] = useState<GameState>(GameState.MENU);
@@ -21,9 +22,20 @@ const App: React.FC = () => {
     if (saved) {
       setHighScore(parseInt(saved, 10));
     }
+    // Initialize audio system (muted by default until user interaction usually, but we set explicit state)
+    audioManager.init();
+    audioManager.setMute(!settings.soundEnabled);
   }, []);
 
+  // Sync settings with audio manager
+  useEffect(() => {
+    audioManager.setMute(!settings.soundEnabled);
+  }, [settings.soundEnabled]);
+
   const handleStart = () => {
+    audioManager.init(); // Ensure init on user gesture
+    audioManager.resume();
+    audioManager.startMusic();
     setScore(0);
     setGameKey(prev => prev + 1);
     setGameState(GameState.PLAYING);
@@ -32,13 +44,16 @@ const App: React.FC = () => {
   const handlePause = () => {
     if (gameState === GameState.PLAYING) {
       setGameState(GameState.PAUSED);
+      audioManager.stopMusic();
     } else if (gameState === GameState.PAUSED) {
       setGameState(GameState.PLAYING);
+      audioManager.startMusic();
     }
   };
 
   const handleGameOver = useCallback((finalScore: number) => {
     setGameState(GameState.GAME_OVER);
+    audioManager.stopMusic();
     if (finalScore > highScore) {
       setHighScore(finalScore);
       localStorage.setItem(STORAGE_KEY_HIGHSCORE, finalScore.toString());
@@ -46,18 +61,30 @@ const App: React.FC = () => {
   }, [highScore]);
 
   const handleRestart = () => {
+    audioManager.resume();
+    audioManager.startMusic();
     setScore(0);
     setGameKey(prev => prev + 1);
     setGameState(GameState.PLAYING);
   };
 
   const handleQuit = () => {
+    audioManager.stopMusic();
     setGameState(GameState.MENU);
   };
 
   const toggleSound = () => {
     setSettings(prev => ({ ...prev, soundEnabled: !prev.soundEnabled }));
   };
+
+  // Sound triggers
+  const playCollectSound = useCallback(() => {
+    audioManager.playCollect();
+  }, []);
+
+  const playCrashSound = useCallback(() => {
+    audioManager.playCrash();
+  }, []);
 
   return (
     <div className="w-full h-screen bg-slate-950 flex items-center justify-center overflow-hidden">
@@ -106,7 +133,9 @@ const App: React.FC = () => {
           key={gameKey}
           gameState={gameState} 
           onScoreUpdate={setScore} 
-          onGameOver={handleGameOver} 
+          onGameOver={handleGameOver}
+          playCollectSound={playCollectSound}
+          playCrashSound={playCrashSound}
         />
 
         {/* UI Overlays */}
